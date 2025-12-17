@@ -368,6 +368,81 @@ workspace_export(format="bibliography", style="apa7")
 - API rate limit 고려 (대량 검색 시 딜레이)
 - 워크스페이스 파일은 원자적 쓰기로 데이터 안전 보장
 
+## 한글 PDF 작성 가이드
+
+### 폰트 임베딩 및 띄어쓰기
+
+한글 PDF 생성 시 **xelatex + xeCJK** 조합을 사용하여 폰트 임베딩 및 띄어쓰기를 올바르게 처리:
+
+```latex
+% !TEX program = xelatex
+\usepackage{fontspec}
+\usepackage{xeCJK}
+
+% 한글 공백 유지 (필수)
+\xeCJKsetup{CJKspace=true}
+
+% 한글 폰트 설정
+\setCJKmainfont[Scale=0.95]{Baekmuk Batang}
+\setCJKsansfont[Scale=0.95]{UnDinaru}
+
+% 영문 폰트 설정
+\setmainfont{DejaVu Serif}
+\setsansfont{DejaVu Sans}
+```
+
+**주의사항:**
+- `pdflatex`은 한글 지원 불가 → `xelatex` 사용
+- `lualatex`은 폰트 임베딩 문제 발생 가능 → `xelatex` 권장
+- `CJKspace=true` 없으면 한글 단어 사이 띄어쓰기가 사라짐
+
+### 컴파일 명령
+
+```bash
+xelatex -interaction=nonstopmode paper_korean.tex
+xelatex -interaction=nonstopmode paper_korean.tex  # 참조 해결 위해 2회 실행
+```
+
+## 인용 스타일 가이드
+
+### 스타일 참조 문서
+
+인용 스타일 적용 시 **`src/paper_writer/citation/CITATION_STYLES_GUIDE.md`** 참조
+
+### 지원 스타일 및 핵심 규칙
+
+| 스타일 | 본문 인용 형식 | 분야 |
+|--------|---------------|------|
+| **IEEE** | [1], [2], [3] | 전기/전자/컴퓨터 공학 |
+| **APA 7th** | (Author, Year) | 심리학/사회과학 |
+| **MLA 9th** | (Author Page) | 인문학/문학 |
+| **Chicago** | (Author Year) 또는 각주 | 역사/예술 |
+| **Harvard** | (Author, Year) | 일반 학술/영국권 |
+| **Vancouver** | (1), (2) 또는 위첨자 | 의학/생명과학 |
+| **ACS** | 위첨자 ¹, ² | 화학/재료과학 |
+| **Nature** | 위첨자 ¹, ² | 자연과학 |
+
+### IEEE 스타일 적용 예시 (기본값)
+
+**본문 인용:**
+```latex
+이온 주입은 반도체 제조의 핵심 공정이다 \cite{ref1}, \cite{ref2}.
+PINN은 47배 가속을 달성한다 \cite{ref2}.
+```
+
+**참고문헌:**
+```latex
+\begin{thebibliography}{10}
+\bibitem{ref1} A. Author, ``Title,'' \textit{Journal}, vol. X, pp. 1-10, 2025.
+\bibitem{ref2} B. Author, ``Title,'' \textit{Journal}, 2025. doi: 10.xxxx/xxxxx.
+\end{thebibliography}
+```
+
+**필수 확인사항:**
+1. 본문 인용 번호 [1], [2]... = References 리스트 번호 (누락/불일치 금지)
+2. 마지막 인용 번호 = References 총 개수
+3. 등장 순서대로 번호 부여
+
 ## 파일 구조
 
 ```

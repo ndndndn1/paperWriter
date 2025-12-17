@@ -69,3 +69,4 @@ plan/
 
 # Workspace (contains local paper data)
 .paper_workspace/
+.pinn_calibration_workspace/
