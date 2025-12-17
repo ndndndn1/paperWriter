@@ -1,0 +1,98 @@
+{
+  "main_paper": {
+    "title": "딥러닝 기반 자연어 처리의 최신 동향 분석",
+    "authors": [
+      {"family_name": "김", "given_name": "연구"}
+    ],
+    "year": 2024
+  },
+  "references": [
+    {
+      "title": "Attention Is All You Need",
+      "authors": [
+        {"family_name": "Vaswani", "given_name": "Ashish"},
+        {"family_name": "Shazeer", "given_name": "Noam"},
+        {"family_name": "Parmar", "given_name": "Niki"},
+        {"family_name": "Uszkoreit", "given_name": "Jakob"},
+        {"family_name": "Jones", "given_name": "Llion"},
+        {"family_name": "Gomez", "given_name": "Aidan N."},
+        {"family_name": "Kaiser", "given_name": "Lukasz"},
+        {"family_name": "Polosukhin", "given_name": "Illia"}
+      ],
+      "year": 2017,
+      "doi": "10.48550/arXiv.1706.03762",
+      "journal": "Advances in Neural Information Processing Systems",
+      "volume": "30",
+      "relation": "supports",
+      "context": "Transformer 아키텍처의 기초를 제시하여 현대 NLP의 근간이 되었다."
+    },
+    {
+      "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+      "authors": [
+        {"family_name": "Devlin", "given_name": "Jacob"},
+        {"family_name": "Chang", "given_name": "Ming-Wei"},
+        {"family_name": "Lee", "given_name": "Kenton"},
+        {"family_name": "Toutanova", "given_name": "Kristina"}
+      ],
+      "year": 2019,
+      "doi": "10.18653/v1/N19-1423",
+      "journal": "Proceedings of NAACL-HLT",
+      "relation": "extends",
+      "context": "양방향 사전학습을 통해 Transformer의 활용 범위를 확장했다."
+    },
+    {
+      "title": "Language Models are Few-Shot Learners",
+      "authors": [
+        {"family_name": "Brown", "given_name": "Tom B."},
+        {"family_name": "Mann", "given_name": "Benjamin"},
+        {"family_name": "Ryder", "given_name": "Nick"}
+      ],
+      "year": 2020,
+      "doi": "10.48550/arXiv.2005.14165",
+      "journal": "Advances in Neural Information Processing Systems",
+      "volume": "33",
+      "relation": "extends",
+      "context": "GPT-3를 통해 대규모 언어 모델의 few-shot 학습 능력을 입증했다."
+    },
+    {
+      "title": "On the Dangers of Stochastic Parrots: Can Language Models Be Too Big?",
+      "authors": [
+        {"family_name": "Bender", "given_name": "Emily M."},
+        {"family_name": "Gebru", "given_name": "Timnit"},
+        {"family_name": "McMillan-Major", "given_name": "Angelina"},
+        {"family_name": "Shmitchell", "given_name": "Shmargaret"}
+      ],
+      "year": 2021,
+      "doi": "10.1145/3442188.3445922",
+      "journal": "Proceedings of FAccT",
+      "relation": "contradicts",
+      "context": "대규모 언어 모델의 환경적, 윤리적 문제점을 지적하며 무분별한 확장에 경고했다."
+    },
+    {
+      "title": "Training language models to follow instructions with human feedback",
+      "authors": [
+        {"family_name": "Ouyang", "given_name": "Long"},
+        {"family_name": "Wu", "given_name": "Jeff"},
+        {"family_name": "Jiang", "given_name": "Xu"}
+      ],
+      "year": 2022,
+      "doi": "10.48550/arXiv.2203.02155",
+      "journal": "Advances in Neural Information Processing Systems",
+      "relation": "extends",
+      "context": "RLHF를 통해 언어 모델의 지시 따르기 능력을 향상시켰다."
+    },
+    {
+      "title": "Constitutional AI: Harmlessness from AI Feedback",
+      "authors": [
+        {"family_name": "Bai", "given_name": "Yuntao"},
+        {"family_name": "Kadavath", "given_name": "Saurav"},
+        {"family_name": "Kundu", "given_name": "Sandipan"}
+      ],
+      "year": 2022,
+      "doi": "10.48550/arXiv.2212.08073",
+      "journal": "arXiv preprint",
+      "relation": "related",
+      "context": "AI 피드백을 통한 안전한 언어 모델 훈련 방법을 제안했다."
+    }
+  ]
+}
