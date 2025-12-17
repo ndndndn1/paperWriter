@@ -1,4 +1,8 @@
-"""설정 관리 모듈"""
+"""설정 관리 모듈
+
+YAML 설정 파일을 지원합니다.
+우선순위: 환경변수 > config.yaml > config.json > 기본값
+"""
 
 import json
 import os
@@ -6,12 +10,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
+# PyYAML이 없으면 JSON만 사용
+try:
+    import yaml
+    HAS_YAML = True
+except ImportError:
+    HAS_YAML = False
+
 
 @dataclass
 class ZoteroConfig:
     """Zotero 설정"""
     library_id: str = ""
-    library_type: str = "user"
+    library_type: str = "user"  # "user" or "group"
     api_key: str = ""
 
 
@@ -52,6 +63,33 @@ class Config:
 
         return config
 
+    @classmethod
+    def from_env(cls) -> "Config":
+        """환경변수에서 설정 로드"""
+        config = cls()
+
+        # Zotero
+        if val := os.environ.get("ZOTERO_LIBRARY_ID"):
+            config.zotero.library_id = val
+        if val := os.environ.get("ZOTERO_API_KEY"):
+            config.zotero.api_key = val
+        if val := os.environ.get("ZOTERO_LIBRARY_TYPE"):
+            config.zotero.library_type = val
+
+        # API
+        if val := os.environ.get("SEMANTIC_SCHOLAR_API_KEY"):
+            config.api.semantic_scholar_key = val
+        if val := os.environ.get("SCITE_API_KEY"):
+            config.api.scite_api_key = val
+        if val := os.environ.get("PAPER_WRITER_EMAIL"):
+            config.api.email = val
+
+        # Export
+        if val := os.environ.get("PAPER_WRITER_CITATION_STYLE"):
+            config.export.default_citation_style = val
+
+        return config
+
     def to_dict(self) -> dict:
         """딕셔너리로 변환"""
         return {
@@ -72,24 +110,65 @@ class Config:
             }
         }
 
+    def merge(self, other: "Config") -> "Config":
+        """다른 설정과 병합 (other가 우선)"""
+        merged = Config()
 
-def get_config_path() -> Path:
-    """설정 파일 경로 반환"""
-    # 우선순위: 환경변수 > 현재 디렉토리 > 홈 디렉토리
+        # Zotero
+        merged.zotero.library_id = other.zotero.library_id or self.zotero.library_id
+        merged.zotero.library_type = other.zotero.library_type or self.zotero.library_type
+        merged.zotero.api_key = other.zotero.api_key or self.zotero.api_key
+
+        # API
+        merged.api.semantic_scholar_key = other.api.semantic_scholar_key or self.api.semantic_scholar_key
+        merged.api.scite_api_key = other.api.scite_api_key or self.api.scite_api_key
+        merged.api.email = other.api.email or self.api.email
+
+        # Export
+        merged.export.default_citation_style = other.export.default_citation_style or self.export.default_citation_style
+        merged.export.output_dir = other.export.output_dir or self.export.output_dir
+        merged.export.bibtex_file = other.export.bibtex_file or self.export.bibtex_file
+
+        return merged
+
+
+def get_config_paths() -> list[Path]:
+    """설정 파일 경로 목록 반환 (우선순위 순)"""
+    paths = []
+
+    # 1. 환경변수로 지정된 경로
     if env_path := os.environ.get("PAPER_WRITER_CONFIG"):
-        return Path(env_path)
+        paths.append(Path(env_path))
 
-    local_config = Path("./paper_writer.json")
-    if local_config.exists():
-        return local_config
+    # 2. 현재 디렉토리
+    paths.extend([
+        Path("./config.yaml"),
+        Path("./config.yml"),
+        Path("./paper_writer.yaml"),
+        Path("./paper_writer.yml"),
+        Path("./paper_writer.json"),
+    ])
 
-    home_config = Path.home() / ".config" / "paper_writer" / "config.json"
-    return home_config
+    # 3. 홈 디렉토리
+    home_config_dir = Path.home() / ".config" / "paper_writer"
+    paths.extend([
+        home_config_dir / "config.yaml",
+        home_config_dir / "config.yml",
+        home_config_dir / "config.json",
+    ])
+
+    return paths
 
 
 def load_config(config_path: Optional[Path] = None) -> Config:
     """
     설정 파일 로드
+
+    우선순위:
+    1. 환경변수 (가장 높음)
+    2. 지정된 설정 파일
+    3. 자동 탐색된 설정 파일
+    4. 기본값
 
     Args:
         config_path: 설정 파일 경로 (선택)
@@ -97,65 +176,128 @@ def load_config(config_path: Optional[Path] = None) -> Config:
     Returns:
         설정 객체
     """
-    path = config_path or get_config_path()
+    # 기본 설정
+    config = Config()
 
-    if path.exists():
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            return Config.from_dict(data)
-        except (json.JSONDecodeError, KeyError) as e:
-            print(f"설정 파일 로드 오류: {e}")
+    # 파일에서 로드
+    if config_path:
+        paths = [config_path]
+    else:
+        paths = get_config_paths()
 
-    return Config()
+    for path in paths:
+        if path.exists():
+            try:
+                file_config = _load_config_file(path)
+                config = config.merge(file_config)
+                break
+            except Exception as e:
+                print(f"설정 파일 로드 오류 ({path}): {e}")
+
+    # 환경변수 오버라이드 (가장 높은 우선순위)
+    env_config = Config.from_env()
+    config = config.merge(env_config)
+
+    return config
 
 
-def save_config(config: Config, config_path: Optional[Path] = None):
+def _load_config_file(path: Path) -> Config:
+    """파일에서 설정 로드"""
+    content = path.read_text(encoding="utf-8")
+
+    if path.suffix in (".yaml", ".yml"):
+        if not HAS_YAML:
+            raise ImportError("PyYAML이 필요합니다: pip install pyyaml")
+        data = yaml.safe_load(content)
+    else:
+        data = json.loads(content)
+
+    return Config.from_dict(data or {})
+
+
+def save_config(config: Config, config_path: Optional[Path] = None, format: str = "yaml"):
     """
     설정 파일 저장
 
     Args:
         config: 설정 객체
         config_path: 저장 경로 (선택)
+        format: 저장 형식 ("yaml" 또는 "json")
     """
-    path = config_path or get_config_path()
+    if config_path is None:
+        if format == "yaml":
+            config_path = Path("./config.yaml")
+        else:
+            config_path = Path("./paper_writer.json")
 
     # 디렉토리 생성
-    path.parent.mkdir(parents=True, exist_ok=True)
+    config_path.parent.mkdir(parents=True, exist_ok=True)
 
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(config.to_dict(), f, indent=2, ensure_ascii=False)
+    data = config.to_dict()
+
+    if format == "yaml" and HAS_YAML:
+        content = yaml.dump(data, allow_unicode=True, default_flow_style=False, sort_keys=False)
+    else:
+        content = json.dumps(data, indent=2, ensure_ascii=False)
+
+    config_path.write_text(content, encoding="utf-8")
 
 
-def create_sample_config(output_path: Optional[Path] = None) -> Path:
+def create_sample_config(output_path: Optional[Path] = None, format: str = "yaml") -> Path:
     """
     샘플 설정 파일 생성
 
     Args:
         output_path: 출력 경로 (선택)
+        format: 파일 형식 ("yaml" 또는 "json")
 
     Returns:
         생성된 파일 경로
     """
-    path = output_path or Path("./paper_writer.json")
+    if output_path is None:
+        output_path = Path(f"./config.example.{format}")
 
-    sample = Config(
-        zotero=ZoteroConfig(
-            library_id="YOUR_LIBRARY_ID",
-            library_type="user",
-            api_key="YOUR_ZOTERO_API_KEY"
-        ),
-        api=APIConfig(
-            semantic_scholar_key="YOUR_S2_API_KEY",
-            scite_api_key="YOUR_SCITE_API_KEY",
-            email="your.email@example.com"
-        ),
-        export=ExportConfig(
-            default_citation_style="apa7",
-            output_dir="./output",
-            bibtex_file="references.bib"
-        )
-    )
+    sample_content = """# Paper Writer 설정 파일
+# 이 파일을 config.yaml로 복사하여 사용하세요.
+# 주의: config.yaml은 git에 포함되지 않습니다 (API 키 보호)
 
-    save_config(sample, path)
-    return path
+# Zotero 연동 설정
+# API 키 발급: https://www.zotero.org/settings/keys
+# Library ID 확인: Zotero 웹 라이브러리 URL에서 확인
+#   - 개인 라이브러리: https://www.zotero.org/users/YOUR_ID/library
+#   - 그룹 라이브러리: https://www.zotero.org/groups/YOUR_GROUP_ID/library
+zotero:
+  library_id: ""           # Zotero 라이브러리 ID (필수)
+  library_type: "user"     # "user" (개인) 또는 "group" (그룹)
+  api_key: ""              # Zotero API 키 (필수)
+
+# 외부 API 설정
+api:
+  # Semantic Scholar API (선택)
+  # 발급: https://www.semanticscholar.org/product/api
+  # 미설정 시 rate limit 적용 (100 requests/5min)
+  semantic_scholar_key: null
+
+  # Scite.ai API (선택)
+  # 발급: https://scite.ai/api
+  scite_api_key: null
+
+  # 이메일 (권장)
+  # CrossRef/OpenAlex의 polite pool 사용을 위해 권장
+  email: null
+
+# 내보내기 설정
+export:
+  # 기본 인용 스타일
+  # 옵션: apa7, apa6, mla9, chicago, ieee, harvard, vancouver, acs
+  default_citation_style: "apa7"
+
+  # 출력 디렉토리
+  output_dir: "./output"
+
+  # BibTeX 파일명
+  bibtex_file: "references.bib"
+"""
+
+    output_path.write_text(sample_content, encoding="utf-8")
+    return output_path

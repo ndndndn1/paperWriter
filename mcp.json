@@ -1,0 +1,47 @@
+{
+  "$schema": "https://raw.githubusercontent.com/anthropics/claude-code/main/schemas/mcp.schema.json",
+  "mcpServers": {
+    "paper-writer": {
+      "command": "paper-writer-mcp",
+      "args": [],
+      "env": {},
+      "disabled": false,
+      "alwaysAllow": [
+        "search_papers",
+        "get_paper_by_doi",
+        "format_citation",
+        "generate_bibtex",
+        "create_bibliography",
+        "search_and_cite",
+        "get_related_papers",
+        "export_references",
+        "workspace_init",
+        "workspace_add_paper",
+        "workspace_search_and_save",
+        "workspace_list_papers",
+        "workspace_search_local",
+        "workspace_get_paper",
+        "workspace_add_note",
+        "workspace_write_section",
+        "workspace_read_section",
+        "workspace_list_sections",
+        "workspace_export",
+        "workspace_summary",
+        "workspace_generate_viewer",
+        "workspace_update_paper",
+        "workspace_delete_paper",
+        "workspace_apply_changes",
+        "workspace_sync_zotero",
+        "workspace_integrated_search",
+        "paper_set_topic",
+        "paper_get_sections",
+        "paper_get_status",
+        "paper_merge_sections",
+        "paper_to_latex",
+        "paper_compile_pdf",
+        "paper_full_workflow",
+        "paper_export_all"
+      ]
+    }
+  }
+}

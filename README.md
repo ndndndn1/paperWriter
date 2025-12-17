@@ -1,6 +1,115 @@
 # Paper Writer - 학술 논문 작성 및 인용 관리 도구
 
-학술 논문 작성을 위한 통합 도구입니다. 실제 학술 데이터베이스에서 논문을 검색하고, 다양한 인용 스타일로 포맷팅하며, Zotero와 연동하여 서지를 관리합니다.
+학술 논문 작성을 위한 통합 도구입니다. 실제 학술 데이터베이스에서 논문을 검색하고, 다양한 인용 스타일로 포맷팅하며, Zotero와 연동하여 서지를 관리하고, Claude Code와 통합하여 자동으로 논문을 생성합니다.
+
+---
+
+## 빠른 시작 가이드 (Quick Start)
+
+Claude Code와 함께 사용하기 위한 필수 설정 단계입니다.
+
+### 1단계: Zotero 계정 및 API 키 발급
+
+1. **Zotero 계정 생성** (없는 경우)
+   - https://www.zotero.org/user/register 에서 계정 생성
+
+2. **API 키 발급**
+   - https://www.zotero.org/settings/keys 접속
+   - **"Create new private key"** 클릭
+   - Key Name: `Paper Writer` (원하는 이름)
+   - 권한 설정:
+     - Personal Library: **Read/Write** 체크
+     - **Allow library access** 체크
+   - **Save Key** 클릭 후 생성된 키 복사 (한 번만 표시됨!)
+
+3. **Library ID 확인**
+   - https://www.zotero.org 로그인
+   - 라이브러리 페이지 URL에서 숫자 확인:
+     - `https://www.zotero.org/users/[YOUR_ID]/library` → YOUR_ID가 Library ID
+
+### 2단계: 프로젝트 설치
+
+```bash
+# Git Clone
+git clone https://github.com/your-repo/paper-writer.git
+cd paper-writer
+
+# 패키지 설치
+pip install -e .
+```
+
+### 3단계: 설정 파일 작성
+
+```bash
+# 샘플 설정 파일 복사
+cp config.example.yaml config.yaml
+
+# 설정 파일 편집
+nano config.yaml  # 또는 code config.yaml
+```
+
+**config.yaml** 내용:
+
+```yaml
+zotero:
+  library_id: "12345678"       # 1단계에서 확인한 Library ID
+  library_type: "user"         # 개인 라이브러리
+  api_key: "aBcDeFgHiJkL..."   # 1단계에서 발급받은 API 키
+
+api:
+  email: "your@email.com"      # CrossRef/OpenAlex API용 (권장)
+  semantic_scholar_key: null   # Semantic Scholar API 키 (선택)
+
+export:
+  default_citation_style: "apa7"
+  output_dir: "./output"
+```
+
+### 4단계: Claude Code에서 사용
+
+```bash
+# Claude Code 시작
+claude
+
+# 주제 전달하여 논문 작성 시작
+> Physics-Informed Neural Networks 주제로 리뷰 논문 작성해줘
+```
+
+Claude Code가 자동으로:
+1. 관련 논문 검색 (Semantic Scholar, CrossRef, OpenAlex)
+2. Zotero에 논문 동기화
+3. 섹션별 논문 작성 (Abstract, Introduction, Literature Review, Discussion)
+4. BibTeX 참고문헌 생성
+5. LaTeX 변환 및 PDF 출력
+
+---
+
+## 전체 워크플로우 예시
+
+```
+사용자: "Transformer 아키텍처에 대한 리뷰 논문 작성해줘"
+
+Claude Code 동작:
+1. paper_full_workflow 실행 → 40개 논문 검색 & Zotero 동기화
+2. workspace_write_section으로 각 섹션 작성:
+   - abstract.md
+   - introduction.md
+   - literature_review.md
+   - discussion.md
+3. paper_merge_sections → full_paper.md 생성
+4. paper_to_latex → paper.tex 생성
+5. paper_compile_pdf → paper.pdf 출력
+
+결과물:
+- .paper_workspace/sections/*.md (마크다운 섹션들)
+- .paper_workspace/full_paper.md (통합 마크다운)
+- .paper_workspace/exports/references.bib (BibTeX)
+- .paper_workspace/exports/paper.tex (LaTeX)
+- .paper_workspace/exports/paper.pdf (PDF)
+- .paper_workspace/viewer.html (인터랙티브 뷰어)
+```
+
+---
 
 ## 주요 기능
 
@@ -32,13 +141,59 @@
 - Obsidian Canvas 내보내기
 - Scite.ai 연동 (선택)
 
+### 🤖 논문 작성 워크플로우
+- 주제 기반 자동 논문 검색
+- 섹션 구조 자동 제안
+- 마크다운 섹션 작성 및 병합
+- LaTeX 변환 (학술 형식)
+- PDF 자동 컴파일
+
+---
+
+## MCP 도구 목록
+
+### 기본 도구
+| 도구 | 설명 |
+|------|------|
+| `search_papers` | 학술 데이터베이스에서 논문 검색 |
+| `get_paper_by_doi` | DOI로 논문 상세 정보 조회 |
+| `format_citation` | 다양한 스타일로 인용 포맷팅 |
+| `generate_bibtex` | BibTeX 엔트리 생성 |
+| `search_and_cite` | 검색 + 인용 포맷팅 원스텝 |
+
+### 워크스페이스 도구
+| 도구 | 설명 |
+|------|------|
+| `workspace_init` | 워크스페이스 초기화 |
+| `workspace_add_paper` | 논문 추가 |
+| `workspace_write_section` | 섹션 작성 |
+| `workspace_export` | BibTeX/참고문헌 내보내기 |
+| `workspace_sync_zotero` | Zotero 동기화 |
+| `workspace_integrated_search` | 통합 검색 워크플로우 |
+
+### 논문 작성 워크플로우 도구
+| 도구 | 설명 |
+|------|------|
+| `paper_set_topic` | 논문 주제 설정 및 섹션 제안 |
+| `paper_get_sections` | 섹션 템플릿 및 작성 가이드 |
+| `paper_get_status` | 논문 작성 진행 현황 |
+| `paper_merge_sections` | 모든 섹션을 단일 파일로 병합 |
+| `paper_to_latex` | LaTeX 형식으로 변환 |
+| `paper_compile_pdf` | PDF 컴파일 |
+| `paper_full_workflow` | 전체 워크플로우 (검색→Zotero→뷰어) |
+| `paper_export_all` | 모든 형식으로 내보내기 (MD+LaTeX+PDF) |
+
+---
+
 ## 설치
+
+### pip 설치
 
 ```bash
 pip install paper-writer
 ```
 
-또는 소스에서 설치:
+### 소스 설치
 
 ```bash
 git clone https://github.com/your-repo/paper-writer.git
@@ -46,61 +201,63 @@ cd paper-writer
 pip install -e .
 ```
 
-### 필수 의존성
+### PDF 컴파일을 위한 TeX 설치 (선택)
 
 ```bash
-pip install requests httpx pydantic rich typer networkx matplotlib pyzotero bibtexparser
+# Ubuntu/Debian
+sudo apt-get install texlive-latex-base texlive-latex-extra texlive-fonts-recommended
+
+# macOS
+brew install --cask mactex-no-gui
+
+# Windows
+# MiKTeX 또는 TeX Live 설치
 ```
 
-## 빠른 시작
+---
 
-### 1. 설정 초기화
+## 설정 (Configuration)
+
+### 설정 파일 형식 (YAML)
+
+```yaml
+# config.yaml
+zotero:
+  library_id: "12345678"       # Zotero 라이브러리 ID
+  library_type: "user"         # "user" 또는 "group"
+  api_key: "xxxxxxxxxxxx"      # Zotero API 키
+
+api:
+  semantic_scholar_key: null   # Semantic Scholar API (선택)
+  scite_api_key: null          # Scite.ai API (선택)
+  email: "your@email.com"      # CrossRef/OpenAlex용 이메일 (권장)
+
+export:
+  default_citation_style: "apa7"
+  output_dir: "./output"
+```
+
+### 환경변수 (대안)
+
+설정 파일 대신 환경변수 사용 가능:
 
 ```bash
-paper-writer config --init
+export ZOTERO_LIBRARY_ID="12345678"
+export ZOTERO_API_KEY="your_api_key"
+export SEMANTIC_SCHOLAR_API_KEY="your_key"
+export PAPER_WRITER_EMAIL="your@email.com"
 ```
 
-생성된 `paper_writer.json` 파일을 편집하여 API 키를 입력합니다.
+**우선순위**: 환경변수 > config.yaml > 기본값
 
-### 2. 논문 검색
+### 설정 파일 위치
 
-```bash
-# 키워드로 검색
-paper-writer search "transformer attention mechanism" --limit 20
+자동 탐색 순서:
+1. `./config.yaml` (현재 디렉토리)
+2. `./paper_writer.yaml`
+3. `~/.config/paper_writer/config.yaml` (홈 디렉토리)
 
-# DOI로 조회
-paper-writer doi "10.48550/arXiv.1706.03762"
-```
-
-### 3. 참고문헌 포맷팅
-
-```bash
-# APA 스타일로 포맷팅
-paper-writer cite references.json --style apa7 --output bibliography.txt
-
-# IEEE 스타일로 포맷팅
-paper-writer cite references.json --style ieee
-```
-
-### 4. 관계 시각화
-
-```bash
-# HTML 그래프 생성
-paper-writer visualize references.json --output graph.html
-
-# 터미널 출력
-paper-writer visualize references.json --format text
-```
-
-### 5. Zotero 동기화
-
-```bash
-# Zotero에서 가져오기
-paper-writer zotero-sync
-
-# 참고문헌을 Zotero로 동기화
-paper-writer zotero-sync --input references.json --collection "My Research"
-```
+---
 
 ## Python API 사용
 
@@ -126,47 +283,53 @@ print(formatter.format_in_text(paper))  # (Vaswani et al., 2017)
 
 # 참고문헌 항목
 print(formatter.format_bibliography_entry(paper))
-
-# 참고문헌 목록 관리
-bibliography = Bibliography()
-ref_num = bibliography.add_citation(paper, RelationType.SUPPORTS, "Transformer 기반 연구")
-
-# 관계 시각화
-from paper_writer import RelationshipVisualizer
-
-visualizer = RelationshipVisualizer()
-visualizer.set_main_paper(my_paper)
-visualizer.load_from_bibliography(bibliography, my_paper)
-visualizer.render_html("graph.html")
 ```
 
-## Zotero 연동
+---
 
-### API 키 발급
+## CLI 사용
 
-1. [Zotero Settings](https://www.zotero.org/settings/keys)에서 API 키 생성
-2. Library ID 확인 (URL에서 확인 가능)
+```bash
+# 논문 검색
+paper-writer search "transformer attention mechanism" --limit 20
 
-### 설정
+# DOI로 조회
+paper-writer doi "10.48550/arXiv.1706.03762"
+
+# 인용 포맷팅
+paper-writer cite references.json --style apa7
+
+# Zotero 동기화
+paper-writer zotero-sync --collection "My Research"
+```
+
+---
+
+## Claude Code MCP 설정
+
+### 자동 설정 (권장)
+
+프로젝트에 포함된 `mcp.json`이 자동으로 MCP 서버를 설정합니다.
+
+### 수동 설정
+
+```bash
+claude mcp add paper-writer paper-writer-mcp
+```
+
+### 권한 자동 승인
+
+`.claude/settings.json`:
 
 ```json
 {
-  "zotero": {
-    "library_id": "YOUR_LIBRARY_ID",
-    "library_type": "user",
-    "api_key": "YOUR_API_KEY"
+  "permissions": {
+    "allow": ["mcp__paper-writer__*"]
   }
 }
 ```
 
-### Zotero 7 플러그인 호환성
-
-| 플러그인 | 기능 | 호환성 |
-|---------|------|--------|
-| Better BibTeX | 인용 키 관리 | ✅ 완전 호환 |
-| Zotero MCP | AI 비서 | ✅ 지원 |
-| Scite Plugin | 인용 분석 | ✅ v2.0+ |
-| ZotMoov/Attanger | 파일 관리 | ✅ 권장 |
+---
 
 ## 참고문헌 JSON 형식
 
@@ -180,15 +343,10 @@ visualizer.render_html("graph.html")
   "references": [
     {
       "title": "인용할 논문 제목",
-      "authors": [
-        {"family_name": "Smith", "given_name": "John"}
-      ],
+      "authors": [{"family_name": "Smith", "given_name": "John"}],
       "year": 2023,
       "doi": "10.1234/example",
       "journal": "Journal Name",
-      "volume": "10",
-      "issue": "2",
-      "pages": "100-110",
       "relation": "supports",
       "context": "이 논문이 어떻게 관련되는지 설명"
     }
@@ -204,37 +362,18 @@ visualizer.render_html("graph.html")
 - `related`: 관련 주제
 - `cites`: 단순 인용 (기본값)
 
-## 내보내기 형식
+---
 
-### Markdown
+## Zotero 플러그인 호환성
 
-```bash
-paper-writer export references.json --format markdown --output paper.md
-```
+| 플러그인 | 기능 | 호환성 |
+|---------|------|--------|
+| Better BibTeX | 인용 키 관리 | ✅ 완전 호환 |
+| Zotero MCP | AI 비서 | ✅ 지원 |
+| Scite Plugin | 인용 분석 | ✅ v2.0+ |
+| ZotMoov/Attanger | 파일 관리 | ✅ 권장 |
 
-### LaTeX/BibTeX
-
-```bash
-paper-writer export references.json --format latex --output paper.tex
-```
-
-### Word (DOCX)
-
-```bash
-pip install python-docx
-paper-writer export references.json --format docx --output paper.docx
-```
-
-## 환경 변수
-
-```bash
-# 설정 파일 경로
-export PAPER_WRITER_CONFIG=/path/to/config.json
-
-# API 키 (설정 파일 대신 사용 가능)
-export SEMANTIC_SCHOLAR_API_KEY=your_key
-export ZOTERO_API_KEY=your_key
-```
+---
 
 ## 개발
 
@@ -250,9 +389,13 @@ ruff check src/
 black src/
 ```
 
+---
+
 ## 라이선스
 
 MIT License
+
+---
 
 ## 참고 자료
 

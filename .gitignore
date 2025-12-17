@@ -47,9 +47,25 @@ output/
 *.pdf
 
 # Config (with sensitive data)
+# 실제 API 키가 포함된 설정 파일 제외
+config.yaml
+config.yml
+paper_writer.yaml
+paper_writer.yml
 paper_writer.json
 .env
+.env.local
+.env.*.local
+
+# config.example.yaml은 포함됨 (템플릿)
 
 # OS
 .DS_Store
 Thumbs.db
+
+# Private
+data/
+plan/
+
+# Workspace (contains local paper data)
+.paper_workspace/

@@ -1,0 +1,95 @@
+# Paper Writer 설정 파일
+# ================================================
+# 이 파일을 config.yaml로 복사하여 사용하세요.
+# 주의: config.yaml은 git에 포함되지 않습니다 (API 키 보호)
+#
+# 사용법:
+#   cp config.example.yaml config.yaml
+#   # config.yaml을 편집하여 API 키 입력
+
+
+# ================================================
+# Zotero 연동 설정
+# ================================================
+# Zotero와 참고문헌을 동기화하려면 아래 설정이 필요합니다.
+#
+# API 키 발급 방법:
+#   1. https://www.zotero.org/settings/keys 접속
+#   2. "Create new private key" 클릭
+#   3. 권한 설정:
+#      - Personal Library: Read/Write 권한 부여
+#      - Allow library access 체크
+#   4. 생성된 키를 api_key에 입력
+#   5. https://www.zotero.org/settings/security 
+#      - Applications/ User ID: Your user ID for use in API calls is {숫자}
+# Library ID 확인 방법:
+#   1. https://www.zotero.org 로그인
+#   2. 웹 라이브러리 접속
+#   3. URL에서 숫자 확인:
+#      - 개인: https://www.zotero.org/users/[YOUR_ID]/library
+#      - 그룹: https://www.zotero.org/groups/[GROUP_ID]/library
+
+zotero:
+  library_id: ""           # Zotero 라이브러리 ID (숫자) 
+  library_type: "user"     # "user" (개인) 또는 "group" (그룹)
+  api_key: ""              # Zotero API 키
+
+
+# ================================================
+# 외부 API 설정
+# ================================================
+
+api:
+  # Semantic Scholar API (선택사항)
+  # --------------------------------
+  # 논문 검색 시 더 높은 rate limit을 원하면 발급
+  # 미설정 시: 100 requests / 5분
+  # 설정 시: 더 높은 limit 적용
+  #
+  # 발급: https://www.semanticscholar.org/product/api
+  semantic_scholar_key: null
+
+  # Scite.ai API (선택사항)
+  # --------------------------------
+  # 논문 간 인용 관계 분석 (지지/반박/언급) 사용 시 필요
+  #
+  # 발급: https://scite.ai/api
+  scite_api_key: null
+
+  # 이메일 주소 (권장)
+  # --------------------------------
+  # CrossRef와 OpenAlex의 "polite pool" 사용을 위해 권장
+  # polite pool: 더 빠른 응답, 더 높은 rate limit
+  email: null
+
+
+# ================================================
+# 내보내기 설정
+# ================================================
+
+export:
+  # 기본 인용 스타일
+  # 옵션: apa7, apa6, mla9, chicago, ieee, harvard, vancouver, acs
+  default_citation_style: "apa7"
+
+  # 출력 디렉토리
+  output_dir: "./output"
+
+  # 기본 BibTeX 파일명
+  bibtex_file: "references.bib"
+
+
+# ================================================
+# 환경변수 대안
+# ================================================
+# 설정 파일 대신 환경변수를 사용할 수도 있습니다:
+#
+# export ZOTERO_LIBRARY_ID="your_library_id"
+# export ZOTERO_API_KEY="your_api_key"
+# export ZOTERO_LIBRARY_TYPE="user"
+# export SEMANTIC_SCHOLAR_API_KEY="your_key"
+# export SCITE_API_KEY="your_key"
+# export PAPER_WRITER_EMAIL="your@email.com"
+# export PAPER_WRITER_CITATION_STYLE="apa7"
+#
+# 우선순위: 환경변수 > config.yaml > 기본값

@@ -36,6 +36,8 @@ dependencies = [
     "citeproc-py>=0.6.0",
     "bibtexparser>=1.4.0",
     "pyzotero>=1.5.0",
+    "mcp>=1.0.0",
+    "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]
@@ -48,6 +50,7 @@ dev = [
 
 [project.scripts]
 paper-writer = "paper_writer.cli:app"
+paper-writer-mcp = "paper_writer.mcp_server:run_server"
 
 [tool.setuptools.packages.find]
 where = ["src"]

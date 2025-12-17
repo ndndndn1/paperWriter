@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__paper-writer__*"
+    ],
+    "deny": []
+  },
+  "mcpServers": {
+    "paper-writer": {
+      "command": "paper-writer-mcp",
+      "args": [],
+      "env": {}
+    }
+  }
+}
