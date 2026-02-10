@@ -66,6 +66,7 @@ def paper_to_dict(paper: Paper) -> dict:
         "semantic_scholar_id": paper.semantic_scholar_id,
         "pubmed_id": paper.pubmed_id,
         "arxiv_id": paper.arxiv_id,
+        "ieee_article_number": paper.ieee_article_number,
     }
 
 
@@ -96,13 +97,25 @@ def dict_to_paper(data: dict) -> Paper:
     )
 
 
+def _create_searcher(config) -> PaperSearcher:
+    """설정에서 PaperSearcher 인스턴스를 생성합니다."""
+    return PaperSearcher(
+        semantic_scholar_api_key=config.api.semantic_scholar_key,
+        email=config.api.email,
+        kaist_username=config.kaist.username,
+        kaist_password=config.kaist.password,
+        ieee_api_key=config.kaist.ieee_api_key,
+        kaist_cookie_path=config.kaist.cookie_path or None,
+    )
+
+
 @server.list_tools()
 async def list_tools() -> list[Tool]:
     """사용 가능한 도구 목록 반환"""
     return [
         Tool(
             name="search_papers",
-            description="Search for academic papers across multiple databases (Semantic Scholar, CrossRef, OpenAlex). Returns paper metadata including title, authors, year, DOI, abstract, and citation count.",
+            description="Search for academic papers across multiple databases (Semantic Scholar, CrossRef, OpenAlex, and IEEE Xplore via KAIST proxy if configured). Returns paper metadata including title, authors, year, DOI, abstract, and citation count.",
             inputSchema={
                 "type": "object",
                 "properties": {
@@ -125,7 +138,7 @@ async def list_tools() -> list[Tool]:
                     },
                     "source": {
                         "type": "string",
-                        "enum": ["semantic_scholar", "crossref", "openalex"],
+                        "enum": ["semantic_scholar", "crossref", "openalex", "ieee_xplore"],
                         "description": "Specific database to search (searches all if not specified)",
                     },
                 },
@@ -358,6 +371,34 @@ async def list_tools() -> list[Tool]:
                     },
                 },
                 "required": ["papers"],
+            },
+        ),
+        # === IEEE Xplore 전용 검색 도구 ===
+        Tool(
+            name="search_ieee",
+            description="Search IEEE Xplore via KAIST library proxy. Requires KAIST credentials in config. Returns papers from IEEE journals and conferences with full metadata.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Search query for IEEE Xplore",
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Maximum number of results (default: 10, max: 100)",
+                        "default": 10,
+                    },
+                    "year_from": {
+                        "type": "integer",
+                        "description": "Filter papers from this year onwards",
+                    },
+                    "year_to": {
+                        "type": "integer",
+                        "description": "Filter papers up to this year",
+                    },
+                },
+                "required": ["query"],
             },
         ),
         # === 워크스페이스 관리 도구 ===
@@ -824,6 +865,25 @@ async def list_tools() -> list[Tool]:
                 "required": ["query"],
             },
         ),
+        # === KAIST 세션 관리 도구 ===
+        Tool(
+            name="kaist_import_cookies",
+            description="Manually import browser cookies for KAIST library authentication. Use when automatic login fails (CAPTCHA, MFA, page structure changes). Provide either a cookie header string or a JSON cookie file path.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "cookie_string": {
+                        "type": "string",
+                        "description": "Cookie header string from browser DevTools (format: 'name1=val1; name2=val2')",
+                    },
+                    "cookie_file": {
+                        "type": "string",
+                        "description": "Path to JSON cookie file (EditThisCookie export or similar)",
+                    },
+                },
+                "required": [],
+            },
+        ),
         # === 논문 작성 워크플로우 도구 ===
         Tool(
             name="paper_set_topic",
@@ -1059,6 +1119,8 @@ async def _handle_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         return await _get_related_papers(arguments, config)
     elif name == "export_references":
         return await _export_references(arguments)
+    elif name == "search_ieee":
+        return await _search_ieee(arguments, config)
     # 워크스페이스 관련 도구
     elif name == "workspace_init":
         return await _workspace_init(arguments)
@@ -1096,6 +1158,9 @@ async def _handle_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         return await _workspace_sync_zotero(arguments)
     elif name == "workspace_integrated_search":
         return await _workspace_integrated_search(arguments, config)
+    # KAIST 세션 관리 도구
+    elif name == "kaist_import_cookies":
+        return await _kaist_import_cookies(arguments, config)
     # 논문 작성 워크플로우 도구
     elif name == "paper_set_topic":
         return await _paper_set_topic(arguments)
@@ -1125,10 +1190,7 @@ async def _search_papers(arguments: dict, config) -> dict:
     year_to = arguments.get("year_to")
     source = arguments.get("source")
 
-    searcher = PaperSearcher(
-        semantic_scholar_api_key=config.api.semantic_scholar_key,
-        email=config.api.email,
-    )
+    searcher = _create_searcher(config)
 
     year_range = None
     if year_from or year_to:
@@ -1149,7 +1211,7 @@ async def _get_paper_by_doi(arguments: dict, config) -> dict:
     """DOI로 논문 조회"""
     doi = arguments["doi"]
 
-    searcher = PaperSearcher(email=config.api.email)
+    searcher = _create_searcher(config)
     paper = searcher.get_by_doi(doi)
 
     if not paper:
@@ -1250,10 +1312,7 @@ async def _search_and_cite(arguments: dict, config) -> dict:
     style_name = arguments.get("style", "apa7").upper()
 
     # 검색
-    searcher = PaperSearcher(
-        semantic_scholar_api_key=config.api.semantic_scholar_key,
-        email=config.api.email,
-    )
+    searcher = _create_searcher(config)
     papers = searcher.search(query, limit)
 
     if not papers:
@@ -1295,10 +1354,7 @@ async def _get_related_papers(arguments: dict, config) -> dict:
     relation_type = arguments.get("relation_type", "citations")
     limit = arguments.get("limit", 10)
 
-    searcher = PaperSearcher(
-        semantic_scholar_api_key=config.api.semantic_scholar_key,
-        email=config.api.email,
-    )
+    searcher = _create_searcher(config)
 
     # 원본 논문 조회
     source_paper = searcher.get_by_doi(doi)
@@ -1389,6 +1445,102 @@ async def _export_references(arguments: dict) -> dict:
     }
 
 
+async def _search_ieee(arguments: dict, config) -> dict:
+    """IEEE Xplore 전용 검색"""
+    if not config.kaist.username or not config.kaist.password:
+        return {
+            "success": False,
+            "error": "KAIST 자격증명이 설정되지 않았습니다. "
+                     "config.yaml에 kaist.username/password를 설정하거나 "
+                     "환경변수 KAIST_USERNAME/KAIST_PASSWORD를 설정하세요.",
+        }
+
+    query = arguments["query"]
+    limit = min(arguments.get("limit", 10), 100)
+    year_from = arguments.get("year_from")
+    year_to = arguments.get("year_to")
+
+    try:
+        from paper_writer.search.kaist_session import KAISTSessionManager
+        from paper_writer.search.ieee_xplore import IEEEXploreClient
+
+        session_mgr = KAISTSessionManager(
+            username=config.kaist.username,
+            password=config.kaist.password,
+            cookie_path=config.kaist.cookie_path or None,
+            session_max_age_hours=config.kaist.session_max_age_hours,
+        )
+        ieee_client = IEEEXploreClient(
+            session_manager=session_mgr,
+            api_key=config.kaist.ieee_api_key,
+        )
+
+        year_range = None
+        if year_from or year_to:
+            year_range = (year_from or 1900, year_to or 2030)
+
+        papers = ieee_client.search(query, limit, year_range)
+
+        return {
+            "success": True,
+            "source": "ieee_xplore",
+            "query": query,
+            "total_results": len(papers),
+            "papers": [paper_to_dict(p) for p in papers],
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "error": f"IEEE Xplore 검색 오류: {str(e)}",
+        }
+
+
+# === KAIST 세션 관리 도구 구현 ===
+
+async def _kaist_import_cookies(arguments: dict, config) -> dict:
+    """KAIST 쿠키 수동 임포트"""
+    if not config.kaist.username or not config.kaist.password:
+        return {
+            "success": False,
+            "error": "KAIST 자격증명이 설정되지 않았습니다. "
+                     "config.yaml에 kaist.username/password를 설정하세요.",
+        }
+
+    cookie_string = arguments.get("cookie_string")
+    cookie_file = arguments.get("cookie_file")
+
+    if not cookie_string and not cookie_file:
+        return {
+            "success": False,
+            "error": "cookie_string 또는 cookie_file 중 하나를 지정해야 합니다.",
+        }
+
+    from paper_writer.search.kaist_session import KAISTSessionManager
+
+    session_mgr = KAISTSessionManager(
+        username=config.kaist.username,
+        password=config.kaist.password,
+        cookie_path=config.kaist.cookie_path or None,
+        session_max_age_hours=config.kaist.session_max_age_hours,
+    )
+
+    success = session_mgr.import_cookies_from_browser(
+        cookie_string=cookie_string,
+        cookie_file=cookie_file,
+    )
+
+    if success:
+        return {
+            "success": True,
+            "message": "쿠키 임포트 완료. IEEE Xplore 검색을 시도해보세요.",
+        }
+    else:
+        return {
+            "success": False,
+            "error": "쿠키 임포트 실패. 쿠키 형식을 확인하세요.",
+        }
+
+
 # === 워크스페이스 도구 구현 ===
 
 def _get_workspace(arguments: dict) -> PaperWorkspace:
@@ -1443,10 +1595,7 @@ async def _workspace_search_and_save(arguments: dict, config) -> dict:
     year_from = arguments.get("year_from")
     year_to = arguments.get("year_to")
 
-    searcher = PaperSearcher(
-        semantic_scholar_api_key=config.api.semantic_scholar_key,
-        email=config.api.email,
-    )
+    searcher = _create_searcher(config)
 
     year_range = None
     if year_from or year_to:
@@ -1945,10 +2094,7 @@ async def _paper_full_workflow(arguments: dict, config) -> dict:
     results["steps_completed"].append("topic_set")
 
     # 3. 논문 검색 및 저장
-    searcher = PaperSearcher(
-        semantic_scholar_api_key=config.api.semantic_scholar_key,
-        email=config.api.email,
-    )
+    searcher = _create_searcher(config)
 
     year_range = None
     if year_from:

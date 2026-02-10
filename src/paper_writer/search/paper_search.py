@@ -3,12 +3,15 @@
 여러 학술 데이터베이스를 통합하여 검색합니다.
 """
 
+import logging
 from typing import Optional
 
 from paper_writer.models import Paper
 from paper_writer.search.semantic_scholar import SemanticScholarClient
 from paper_writer.search.crossref import CrossRefClient
 from paper_writer.search.openalex import OpenAlexClient
+
+logger = logging.getLogger("paper-writer-mcp")
 
 
 class PaperSearcher:
@@ -17,16 +20,44 @@ class PaperSearcher:
     def __init__(
         self,
         semantic_scholar_api_key: Optional[str] = None,
-        email: Optional[str] = None
+        email: Optional[str] = None,
+        kaist_username: Optional[str] = None,
+        kaist_password: Optional[str] = None,
+        ieee_api_key: Optional[str] = None,
+        kaist_cookie_path: Optional[str] = None,
     ):
         """
         Args:
             semantic_scholar_api_key: Semantic Scholar API 키
             email: CrossRef/OpenAlex Polite Pool용 이메일
+            kaist_username: KAIST 도서관 아이디
+            kaist_password: KAIST 도서관 비밀번호
+            ieee_api_key: IEEE Xplore API 키 (선택)
+            kaist_cookie_path: KAIST 쿠키 저장 경로
         """
         self.ss_client = SemanticScholarClient(api_key=semantic_scholar_api_key)
         self.crossref_client = CrossRefClient(email=email)
         self.openalex_client = OpenAlexClient(email=email)
+
+        # IEEE Xplore via KAIST 프록시 (선택적)
+        self.ieee_client = None
+        if kaist_username and kaist_password:
+            try:
+                from paper_writer.search.kaist_session import KAISTSessionManager
+                from paper_writer.search.ieee_xplore import IEEEXploreClient
+
+                session_mgr = KAISTSessionManager(
+                    username=kaist_username,
+                    password=kaist_password,
+                    cookie_path=kaist_cookie_path,
+                )
+                self.ieee_client = IEEEXploreClient(
+                    session_manager=session_mgr,
+                    api_key=ieee_api_key,
+                )
+                logger.info("IEEE Xplore 클라이언트 초기화 완료 (KAIST 프록시)")
+            except Exception as e:
+                logger.warning(f"IEEE Xplore 클라이언트 초기화 실패: {e}")
 
     def search(
         self,
@@ -49,6 +80,8 @@ class PaperSearcher:
         """
         if sources is None:
             sources = ["semantic_scholar", "crossref", "openalex"]
+            if self.ieee_client:
+                sources.append("ieee_xplore")
 
         all_papers: list[Paper] = []
         seen_dois: set[str] = set()
@@ -75,6 +108,16 @@ class PaperSearcher:
                 if self._is_unique(p, seen_dois, seen_titles):
                     all_papers.append(p)
                     self._mark_seen(p, seen_dois, seen_titles)
+
+        if "ieee_xplore" in sources and self.ieee_client:
+            try:
+                ieee_papers = self.ieee_client.search(query, limit, year_range)
+                for p in ieee_papers:
+                    if self._is_unique(p, seen_dois, seen_titles):
+                        all_papers.append(p)
+                        self._mark_seen(p, seen_dois, seen_titles)
+            except Exception as e:
+                logger.warning(f"[IEEE Xplore] 검색 오류: {e}")
 
         # 인용 수 기준 정렬
         all_papers.sort(key=lambda p: p.citation_count, reverse=True)
@@ -106,6 +149,15 @@ class PaperSearcher:
         Returns:
             찾은 논문 또는 None
         """
+        # IEEE DOI (10.1109/)는 IEEE 우선
+        if self.ieee_client and doi.startswith("10.1109/"):
+            try:
+                paper = self.ieee_client.get_by_doi(doi)
+                if paper:
+                    return paper
+            except Exception as e:
+                logger.warning(f"[IEEE Xplore] DOI 조회 오류: {e}")
+
         # Semantic Scholar 먼저 시도 (가장 상세한 정보)
         paper = self.ss_client.get_by_doi(doi)
         if paper:
@@ -118,7 +170,19 @@ class PaperSearcher:
 
         # OpenAlex 시도
         paper = self.openalex_client.get_by_doi(doi)
-        return paper
+        if paper:
+            return paper
+
+        # IEEE 폴백 (10.1109/ 이외의 IEEE DOI)
+        if self.ieee_client and not doi.startswith("10.1109/"):
+            try:
+                paper = self.ieee_client.get_by_doi(doi)
+                if paper:
+                    return paper
+            except Exception as e:
+                logger.warning(f"[IEEE Xplore] DOI 조회 오류: {e}")
+
+        return None
 
     def get_references(self, paper: Paper, limit: int = 30) -> list[Paper]:
         """

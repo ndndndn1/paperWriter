@@ -65,6 +65,7 @@ class Paper:
     semantic_scholar_id: Optional[str] = None
     pubmed_id: Optional[str] = None
     arxiv_id: Optional[str] = None
+    ieee_article_number: Optional[str] = None
 
     # 인용 정보
     citation_count: int = 0

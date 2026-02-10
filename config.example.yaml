@@ -64,6 +64,31 @@ api:
 
 
 # ================================================
+# KAIST 도서관 / IEEE Xplore 설정
+# ================================================
+# KAIST 도서관 프록시를 통해 IEEE Xplore에 접근합니다.
+# 설정하면 search_papers에 IEEE 소스가 자동 추가되고,
+# search_ieee 전용 도구도 사용할 수 있습니다.
+#
+# 미설정 시 기존 3개 소스(Semantic Scholar, CrossRef, OpenAlex)만 사용됩니다.
+
+kaist:
+  username: ""               # KAIST 도서관 아이디
+  password: ""               # KAIST 도서관 비밀번호
+
+  # IEEE Xplore API 키 (선택사항)
+  # --------------------------------
+  # 있으면 공식 API 우선 사용, 없거나 실패 시 내부 REST API로 폴백
+  #
+  # 발급: https://developer.ieee.org/
+  ieee_api_key: null
+
+  # 세션 설정 (선택사항)
+  # cookie_path: ""          # 쿠키 저장 경로 (기본: ~/.config/paper_writer/kaist_cookies.json)
+  # session_max_age_hours: 12  # 세션 최대 유지 시간
+
+
+# ================================================
 # 내보내기 설정
 # ================================================
 
@@ -91,5 +116,8 @@ export:
 # export SCITE_API_KEY="your_key"
 # export PAPER_WRITER_EMAIL="your@email.com"
 # export PAPER_WRITER_CITATION_STYLE="apa7"
+# export KAIST_USERNAME="your_kaist_id"
+# export KAIST_PASSWORD="your_kaist_password"
+# export IEEE_API_KEY="your_ieee_api_key"
 #
 # 우선순위: 환경변수 > config.yaml > 기본값

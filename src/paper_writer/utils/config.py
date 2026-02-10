@@ -35,6 +35,16 @@ class APIConfig:
 
 
 @dataclass
+class KAISTConfig:
+    """KAIST 도서관 프록시 설정"""
+    username: str = ""
+    password: str = ""
+    cookie_path: str = ""  # default: ~/.config/paper_writer/kaist_cookies.json
+    session_max_age_hours: int = 12
+    ieee_api_key: Optional[str] = None
+
+
+@dataclass
 class ExportConfig:
     """내보내기 설정"""
     default_citation_style: str = "apa7"
@@ -48,6 +58,7 @@ class Config:
     zotero: ZoteroConfig = field(default_factory=ZoteroConfig)
     api: APIConfig = field(default_factory=APIConfig)
     export: ExportConfig = field(default_factory=ExportConfig)
+    kaist: KAISTConfig = field(default_factory=KAISTConfig)
 
     @classmethod
     def from_dict(cls, data: dict) -> "Config":
@@ -60,6 +71,8 @@ class Config:
             config.api = APIConfig(**data["api"])
         if "export" in data:
             config.export = ExportConfig(**data["export"])
+        if "kaist" in data:
+            config.kaist = KAISTConfig(**data["kaist"])
 
         return config
 
@@ -88,6 +101,18 @@ class Config:
         if val := os.environ.get("PAPER_WRITER_CITATION_STYLE"):
             config.export.default_citation_style = val
 
+        # KAIST
+        if val := os.environ.get("KAIST_USERNAME"):
+            config.kaist.username = val
+        if val := os.environ.get("KAIST_PASSWORD"):
+            config.kaist.password = val
+        if val := os.environ.get("KAIST_COOKIE_PATH"):
+            config.kaist.cookie_path = val
+        if val := os.environ.get("KAIST_SESSION_MAX_AGE"):
+            config.kaist.session_max_age_hours = int(val)
+        if val := os.environ.get("IEEE_API_KEY"):
+            config.kaist.ieee_api_key = val
+
         return config
 
     def to_dict(self) -> dict:
@@ -107,7 +132,14 @@ class Config:
                 "default_citation_style": self.export.default_citation_style,
                 "output_dir": self.export.output_dir,
                 "bibtex_file": self.export.bibtex_file,
-            }
+            },
+            "kaist": {
+                "username": self.kaist.username,
+                "password": "***" if self.kaist.password else "",
+                "cookie_path": self.kaist.cookie_path,
+                "session_max_age_hours": self.kaist.session_max_age_hours,
+                "ieee_api_key": self.kaist.ieee_api_key,
+            },
         }
 
     def merge(self, other: "Config") -> "Config":
@@ -128,6 +160,13 @@ class Config:
         merged.export.default_citation_style = other.export.default_citation_style or self.export.default_citation_style
         merged.export.output_dir = other.export.output_dir or self.export.output_dir
         merged.export.bibtex_file = other.export.bibtex_file or self.export.bibtex_file
+
+        # KAIST
+        merged.kaist.username = other.kaist.username or self.kaist.username
+        merged.kaist.password = other.kaist.password or self.kaist.password
+        merged.kaist.cookie_path = other.kaist.cookie_path or self.kaist.cookie_path
+        merged.kaist.session_max_age_hours = other.kaist.session_max_age_hours or self.kaist.session_max_age_hours
+        merged.kaist.ieee_api_key = other.kaist.ieee_api_key or self.kaist.ieee_api_key
 
         return merged
 
